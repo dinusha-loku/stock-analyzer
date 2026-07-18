@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Stock Analyzer</title>
+<style>
+  :root {
+    --border: #ddd;
+    --bg: #fafafa;
+    --pos: #1a7f37;
+    --neg: #cf222e;
+    --neutral: #6e7781;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    margin: 0;
+    background: var(--bg);
+    color: #1f2328;
+  }
+  header {
+    background: #1f2328;
+    color: white;
+    padding: 16px 24px;
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border); margin-bottom: 20px; }
+  .tab {
+    padding: 10px 16px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-size: 14px;
+    color: var(--neutral);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+  }
+  .tab.active { color: #1f2328; border-bottom-color: #1f2328; font-weight: 600; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  input {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  input[type=text] { width: 120px; }
+  input[type=number] { width: 100px; }
+  button {
+    padding: 8px 14px;
+    border: 1px solid #1f2328;
+    background: #1f2328;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  button:hover { opacity: 0.85; }
+  button.secondary {
+    background: white;
+    color: var(--neg);
+    border-color: var(--neg);
+  }
+
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .stat { font-size: 12px; color: var(--neutral); text-transform: uppercase; }
+  .value { font-size: 18px; font-weight: 600; margin-top: 2px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--neutral); font-weight: 600; }
+
+  .pos { color: var(--pos); }
+  .neg { color: var(--neg); }
+  .neutral { color: var(--neutral); }
+
+  .news-item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .news-item:last-child { border-bottom: none; }
+  .news-item a { color: #1f2328; text-decoration: none; font-weight: 500; }
+  .news-item a:hover { text-decoration: underline; }
+  .news-meta { font-size: 12px; color: var(--neutral); margin-top: 2px; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .badge.positive { background: #daf5e0; color: var(--pos); }
+  .badge.negative { background: #ffe4e4; color: var(--neg); }
+  .badge.neutral { background: #eee; color: var(--neutral); }
+
+  .error { color: var(--neg); font-size: 13px; margin-top: 8px; }
+  .loading { color: var(--neutral); font-size: 13px; }
+  .table-scroll { max-height: 320px; overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Stock Analyzer</h1>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-tab="fundamentals">Fundamentals</button>
+    <button class="tab" data-tab="technicals">Technicals</button>
+    <button class="tab" data-tab="news">News</button>
+    <button class="tab" data-tab="portfolio">Portfolio</button>
+  </div>
+
+  <!-- Fundamentals -->
+  <section id="panel-fundamentals" class="panel active">
+    <div class="row">
+      <input type="text" id="fund-ticker" placeholder="Ticker e.g. AAPL" value="AAPL">
+      <button onclick="loadFundamentals()">Load</button>
+    </div>
+    <div id="fund-status"></div>
+    <div id="fund-result"></div>
+  </section>
+
+  <!-- Technicals -->
+  <section id="panel-technicals" class="panel">
+    <div class="row">
+      <input type="text" id="tech-ticker" placeholder="Ticker e.g. AAPL" value="AAPL">
+      <input type="text" id="tech-period" placeholder="Period" value="3mo" style="width:80px">
+      <input type="text" id="tech-interval" placeholder="Interval" value="1d" style="width:80px">
+      <button onclick="loadTechnicals()">Load</button>
+    </div>
+    <div id="tech-status"></div>
+    <div id="tech-result"></div>
+  </section>
+
+  <!-- News -->
+  <section id="panel-news" class="panel">
+    <div class="row">
+      <input type="text" id="news-ticker" placeholder="Ticker e.g. AAPL" value="AAPL">
+      <button onclick="loadNews()">Load</button>
+    </div>
+    <div id="news-status"></div>
+    <div id="news-result"></div>
+  </section>
+
+  <!-- Portfolio -->
+  <section id="panel-portfolio" class="panel">
+    <div class="card">
+      <div class="row" style="margin-bottom:0">
+        <input type="text" id="pf-ticker" placeholder="Ticker">
+        <input type="number" id="pf-shares" placeholder="Shares" step="any">
+        <input type="number" id="pf-cost" placeholder="Cost basis / share" step="any">
+        <button onclick="addHolding()">Add holding</button>
+      </div>
+    </div>
+    <div id="pf-status"></div>
+    <div id="pf-summary"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    $('panel-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+function fmt(n, digits = 2) {
+  if (n === null || n === undefined) return '—';
+  if (typeof n !== 'number') return n;
+  return n.toLocaleString(undefined, { maximumFractionDigits: digits });
+}
+
+function pctFmt(n, digits = 2) {
+  if (n === null || n === undefined) return '—';
+  return fmt(n, digits) + '%';
+}
+
+function errorMessage(body, status) {
+  const detail = body && body.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail.map(d => d.msg || JSON.stringify(d)).join('; ');
+  }
+  return `Request failed (${status})`;
+}
+
+async function apiGet(path) {
+  const res = await fetch(path);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(errorMessage(body, res.status));
+  }
+  return body;
+}
+
+// ---------- Fundamentals ----------
+async function loadFundamentals() {
+  const ticker = $('fund-ticker').value.trim();
+  if (!ticker) return;
+  $('fund-status').innerHTML = '<div class="loading">Loading…</div>';
+  $('fund-result').innerHTML = '';
+  try {
+    const d = await apiGet(`/fundamentals/${encodeURIComponent(ticker)}`);
+    $('fund-status').innerHTML = '';
+    const stats = [
+      ['Current Price', d.current_price !== null ? '$' + fmt(d.current_price) : '—'],
+      ['Market Cap', d.market_cap !== null ? '$' + fmt(d.market_cap, 0) : '—'],
+      ['P/E Ratio', fmt(d.pe_ratio)],
+      ['Forward P/E', fmt(d.forward_pe)],
+      ['PEG Ratio', fmt(d.peg_ratio)],
+      ['Price/Book', fmt(d.price_to_book)],
+      ['Dividend Yield', d.dividend_yield !== null ? pctFmt(d.dividend_yield) : '—'],
+      ['EPS', fmt(d.eps)],
+      ['Profit Margin', d.profit_margin !== null ? pctFmt(d.profit_margin * 100) : '—'],
+      ['ROE', d.return_on_equity !== null ? pctFmt(d.return_on_equity * 100) : '—'],
+      ['Debt/Equity', d.debt_to_equity !== null ? pctFmt(d.debt_to_equity) : '—'],
+      ['52wk High', d.fifty_two_week_high !== null ? '$' + fmt(d.fifty_two_week_high) : '—'],
+      ['52wk Low', d.fifty_two_week_low !== null ? '$' + fmt(d.fifty_two_week_low) : '—'],
+    ];
+    $('fund-result').innerHTML = `
+      <div class="card">
+        <h2 style="margin-top:0">${d.name || d.ticker} <span style="color:var(--neutral);font-weight:400">(${d.ticker})</span></h2>
+        <div style="color:var(--neutral);margin-bottom:12px">${d.sector || ''}${d.industry ? ' · ' + d.industry : ''}</div>
+        <div class="grid">
+          ${stats.map(([label, value]) => `
+            <div>
+              <div class="stat">${label}</div>
+              <div class="value">${value}</div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  } catch (e) {
+    $('fund-status').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+// ---------- Technicals ----------
+async function loadTechnicals() {
+  const ticker = $('tech-ticker').value.trim();
+  const period = $('tech-period').value.trim() || '3mo';
+  const interval = $('tech-interval').value.trim() || '1d';
+  if (!ticker) return;
+  $('tech-status').innerHTML = '<div class="loading">Loading…</div>';
+  $('tech-result').innerHTML = '';
+  try {
+    const d = await apiGet(`/technicals/${encodeURIComponent(ticker)}?period=${period}&interval=${interval}`);
+    $('tech-status').innerHTML = '';
+    const points = d.points;
+    const latest = points[points.length - 1];
+    const stats = [
+      ['Close', latest.close !== null ? '$' + fmt(latest.close) : '—'],
+      ['SMA 20', fmt(latest.sma_20)],
+      ['SMA 50', fmt(latest.sma_50)],
+      ['EMA 12', fmt(latest.ema_12)],
+      ['EMA 26', fmt(latest.ema_26)],
+      ['RSI 14', fmt(latest.rsi_14)],
+      ['MACD', fmt(latest.macd)],
+      ['MACD Signal', fmt(latest.macd_signal)],
+      ['Bollinger Upper', fmt(latest.bollinger_upper)],
+      ['Bollinger Lower', fmt(latest.bollinger_lower)],
+    ];
+    const recent = points.slice(-30).reverse();
+    $('tech-result').innerHTML = `
+      <div class="card">
+        <h2 style="margin-top:0">${d.ticker} <span style="color:var(--neutral);font-weight:400">(${d.period}, ${d.interval})</span></h2>
+        <div class="grid">
+          ${stats.map(([label, value]) => `
+            <div>
+              <div class="stat">${label}</div>
+              <div class="value">${value}</div>
+            </div>`).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Date</th><th>Close</th><th>SMA20</th><th>RSI14</th><th>MACD</th></tr></thead>
+            <tbody>
+              ${recent.map(p => `
+                <tr>
+                  <td>${p.date}</td>
+                  <td>${fmt(p.close)}</td>
+                  <td>${fmt(p.sma_20)}</td>
+                  <td>${fmt(p.rsi_14)}</td>
+                  <td>${fmt(p.macd)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (e) {
+    $('tech-status').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+// ---------- News ----------
+async function loadNews() {
+  const ticker = $('news-ticker').value.trim();
+  if (!ticker) return;
+  $('news-status').innerHTML = '<div class="loading">Loading…</div>';
+  $('news-result').innerHTML = '';
+  try {
+    const d = await apiGet(`/news/${encodeURIComponent(ticker)}`);
+    $('news-status').innerHTML = '';
+    $('news-result').innerHTML = `
+      <div class="card">
+        <div class="row" style="align-items:center;margin-bottom:0">
+          <strong>${d.ticker}</strong>
+          <span class="badge ${d.overall_label}">${d.overall_label}</span>
+          <span style="color:var(--neutral);font-size:13px">avg score ${fmt(d.average_sentiment, 3)}</span>
+        </div>
+      </div>
+      <div class="card">
+        ${d.items.length === 0 ? '<div class="loading">No recent news found.</div>' : d.items.map(item => `
+          <div class="news-item">
+            <a href="${item.link || '#'}" target="_blank" rel="noopener">${item.title}</a>
+            <span class="badge ${item.sentiment_label}">${item.sentiment_label}</span>
+            <div class="news-meta">${item.publisher || ''}${item.published ? ' · ' + item.published : ''}</div>
+          </div>`).join('')}
+      </div>`;
+  } catch (e) {
+    $('news-status').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+// ---------- Portfolio ----------
+async function addHolding() {
+  const ticker = $('pf-ticker').value.trim();
+  const shares = parseFloat($('pf-shares').value);
+  const cost = parseFloat($('pf-cost').value);
+  if (!ticker || isNaN(shares) || isNaN(cost)) {
+    $('pf-status').innerHTML = '<div class="error">Enter a ticker, shares, and cost basis.</div>';
+    return;
+  }
+  $('pf-status').innerHTML = '<div class="loading">Adding…</div>';
+  try {
+    const res = await fetch('/portfolio/holdings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker, shares, cost_basis: cost }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(errorMessage(body, res.status));
+    }
+    $('pf-ticker').value = '';
+    $('pf-shares').value = '';
+    $('pf-cost').value = '';
+    $('pf-status').innerHTML = '';
+    await loadPortfolio();
+  } catch (e) {
+    $('pf-status').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+async function deleteHolding(id) {
+  try {
+    const res = await fetch(`/portfolio/holdings/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    await loadPortfolio();
+  } catch (e) {
+    $('pf-status').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+async function loadPortfolio() {
+  $('pf-summary').innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const d = await apiGet('/portfolio/summary');
+    const plClass = d.total_unrealized_pl >= 0 ? 'pos' : 'neg';
+    const errorsHtml = (d.errors && d.errors.length > 0)
+      ? `<div class="error" style="margin-bottom:16px">Couldn't price: ${d.errors.join('; ')}</div>`
+      : '';
+    $('pf-summary').innerHTML = `
+      ${errorsHtml}
+      <div class="card">
+        <div class="grid">
+          <div><div class="stat">Market Value</div><div class="value">$${fmt(d.total_market_value)}</div></div>
+          <div><div class="stat">Total Cost</div><div class="value">$${fmt(d.total_cost)}</div></div>
+          <div><div class="stat">Unrealized P/L</div><div class="value ${plClass}">$${fmt(d.total_unrealized_pl)}</div></div>
+          <div><div class="stat">P/L %</div><div class="value ${plClass}">${pctFmt(d.total_unrealized_pl_pct)}</div></div>
+        </div>
+      </div>
+      <div class="card">
+        ${d.positions.length === 0 ? '<div class="loading">No holdings yet. Add one above.</div>' : `
+        <table>
+          <thead>
+            <tr><th>Ticker</th><th>Shares</th><th>Cost/Share</th><th>Price</th><th>Value</th><th>P/L</th><th>Weight</th><th></th></tr>
+          </thead>
+          <tbody>
+            ${d.positions.map(p => `
+              <tr>
+                <td>${p.ticker}</td>
+                <td>${fmt(p.shares)}</td>
+                <td>$${fmt(p.cost_basis)}</td>
+                <td>$${fmt(p.current_price)}</td>
+                <td>$${fmt(p.market_value)}</td>
+                <td class="${p.unrealized_pl >= 0 ? 'pos' : 'neg'}">$${fmt(p.unrealized_pl)} (${pctFmt(p.unrealized_pl_pct)})</td>
+                <td>${pctFmt(p.weight_pct)}</td>
+                <td><button class="secondary" onclick="deleteHolding(${p.id})">Remove</button></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`}
+      </div>`;
+  } catch (e) {
+    $('pf-summary').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+// initial load
+loadFundamentals();
+loadPortfolio();
+</script>
+
+</body>
+</html>
